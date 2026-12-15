@@ -1,6 +1,29 @@
-# Android Auto 4 MicroG (for A11, A12, A13, A14, A15)
+# Android Auto 4 MicroG (for A11, A12, A13, A14, A15, A16)
 
-This is a [Magisk](https://topjohnwu.github.io/Magisk/) module that provides an AA (Android Auto) stub as system app, optionally together with [XLauncher Unlocked](https://github.com/Rikj000/Android-Auto-XLauncher-Unlocked) and stubs for Google TTS, Google Maps & Google Search.
+> **This is a personal fork of [sn-00-x/aa4mg](https://github.com/sn-00-x/aa4mg)**
+> (Android Auto 4 MicroG by sn00x, Byreqz & Rikj000).
+> All credit for the original module goes to its authors.
+>
+> The fork was adapted with **[Claude](https://claude.com/claude-code)** (Anthropic's AI)
+> to make it usable on **Android 16** and with **KernelSU / KernelSU Next**:
+>
+> - Android 16 Android Auto stub and overlay (from NikGapps-Addon-16-AndroidAuto-20260222,
+>   as proposed in upstream PR #47), chosen automatically on Android 16; older Android unchanged
+> - KernelSU / KernelSU Next support (metamodule check at install)
+> - Built-in [diagnostic report](#diagnostic-report) (module description + Action button)
+> - Fixes to file ownership and SELinux labels of the copied phenotype files
+>
+> These changes are not made or reviewed by the original authors: please do not report
+> problems of this fork upstream. Full list in [CHANGELOG](CHANGELOG).
+>
+> **Automatic checks** (GitHub Actions): every push builds the flashable ZIP
+> ([Build module ZIP](../../actions/workflows/build.yml)); every Monday and at every push
+> an antivirus scan (ClamAV) and an integrity check run
+> ([Security scan](../../actions/workflows/security.yml)): binaries must match
+> `SHA256SUMS` and every APK must be signed with the certificate listed in
+> `.github/apk-certs.txt`. Pushing a tag like `v0.7.0` publishes the ZIP as a release.
+
+This is a [Magisk](https://topjohnwu.github.io/Magisk/) / [KernelSU](https://kernelsu.org/) / [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next) / APatch module that provides an AA (Android Auto) stub as system app, optionally together with [XLauncher Unlocked](https://github.com/Rikj000/Android-Auto-XLauncher-Unlocked) and stubs for Google TTS, Google Maps & Google Search.
 It is intended to be used on de-googled devices running MicroG!
 
 If you instead prefer a non-root solution to be built into your own rom, please have a look at [Android Auto as user app with media apps support](https://github.com/sn-00-x/android-auto)
@@ -35,6 +58,54 @@ your device may fail to boot due to permission errors!
         - Application Mode => Developer
         - Scroll down => Check `Unknown Sources`
     - Close app
+
+## KernelSU / KernelSU Next
+
+The module works the same as with Magisk, with these differences:
+
+1. **A metamodule is required (KernelSU 3.x, KernelSU Next 3.x).**
+   These versions do not place module files on `/system` / `/product` by themselves.
+   Install one metamodule first (for example `meta-overlayfs` from the KernelSU releases,
+   [meta-magic_mount](https://codeberg.org/ovo/meta-magic_mount),
+   [meta-hybrid_mount](https://github.com/Hybrid-Mount/meta-hybrid_mount/) or
+   [NoMount](https://github.com/maxsteeel/nomount)), reboot, then install aa4mg.
+   Without it Android Auto stays a normal user app: it then shows **only media apps,
+   no navigation apps**. The installer warns you when no metamodule is found.
+2. **Volume keys** work in the KernelSU manager as in Magisk. If no key is pressed in time,
+   the fake Google Maps, TTS and Search stubs are **not** installed (default NO).
+3. **Root installer in Aurora Store**: grant root to Aurora Store in the KernelSU manager,
+   otherwise the "Root installer" method fails silently.
+4. **Zygisk for XLauncher Unlocked**: KernelSU has no built-in Zygisk. To use LSPosed
+   (needed for navigation apps not installed from the Play Store) install a Zygisk
+   implementation (ZygiskNext, ReZygisk or NeoZygisk), then LSPosed.
+5. **Hiding modules from apps** ("Umount modules", NoMount app exclusions): do not exclude
+   Android Auto, the navigation apps or the system (UID 1000).
+
+## Diagnostic report
+
+At every boot the module checks the setup and writes the result in its description
+in the root manager:
+
+- `✅ Android Auto is a privileged system app` - the module part is OK
+- `⚠️ ...` - Android Auto is OK, but something else will hide apps (for example a
+  navigation app not installed as Play Store, or the projection role missing)
+- `❌ ...` - Android Auto is not privileged, not mounted, not installed or still the stub
+
+The **Action** button of the module (Magisk 28+, KernelSU, APatch) prints the full report:
+stub and permission list visible, Android Auto privileged / updated / installer,
+automotive projection role, overlay, Google stubs, installed navigation apps and who installed
+them, Zygisk and LSPosed. The same report is saved in `/data/adb/modules/aa4mg/status.txt`.
+
+### Only media apps, no navigation apps?
+
+Android Auto shows navigation apps only when **all** of these are true:
+
+1. Android Auto is a **privileged** system app (report: `[OK] Android Auto is a PRIVILEGED system app`).
+   A normal (user) Android Auto shows only media apps.
+2. The navigation app is **installed as Play Store** (installer `com.android.vending`, see
+   [3rd party apps](#3rd-party-apps)), or it is unlocked with XLauncher Unlocked in LSPosed
+   (enable the module for Android Auto **and** for the navigation app).
+3. Developer settings of Android Auto: `Unknown Sources` checked.
 
 ## Updates
 
@@ -97,9 +168,15 @@ then you can still access the AA settings through either of below ways:
 
 ## Build
 
+GitHub Actions builds the ZIP at every push (Actions tab, workflow "Build module ZIP", artifact).
+Locally:
+
 ```bash
-zip aa4mg.zip -9r *
+zip -9 -r aa4mg.zip . -x '.git/*' '.github/*' '.gitignore' 'SHA256SUMS' '*.zip'
 ```
+
+If a binary file is changed on purpose, update `SHA256SUMS` (and `.github/apk-certs.txt`
+for a new APK signer), otherwise the integrity check fails.
 
 ## Credits
 

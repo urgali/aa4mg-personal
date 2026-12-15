@@ -1,3 +1,22 @@
+v0.7.0 (A11, A12, A13, A14, A15, A16) - fork
+
+- Android 16: Android Auto stub and overlay from NikGapps-Addon-16-AndroidAuto-20260222,
+  chosen automatically on API 36+ (older Android keeps the previous files)
+- Permission list updated (superset of the old one, 6 permissions added for A16)
+- KernelSU / KernelSU Next: installer warns when no metamodule is installed
+  (KernelSU 3.x does not mount module files without one)
+- New: at every boot the module checks whether Android Auto is really a privileged
+  system app and writes the result in the module description; the Action button
+  prints a full report (stub visible, privileged, projection role, overlay, stubs,
+  navigation apps and their installer, Zygisk, LSPosed)
+- Fix: phenotype files are copied with the owner and SELinux label of the app
+  (group of Android Auto's folder was read as user, files got no app label)
+- Fix: the Android Auto data folder is no longer created as root before
+  Android Auto is installed; the copy is done at a later boot instead
+- GitHub Actions: ZIP built at every push (release on v* tags); weekly ClamAV
+  scan and integrity check (SHA256SUMS of binaries, pinned APK signing certificates);
+  Dependabot for the workflow actions
+
 v0.6.4 (A11, A12, A13, A14, A15)
 
 - Add new stub (thanks nicman23!)

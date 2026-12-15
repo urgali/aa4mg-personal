@@ -1,0 +1,43 @@
+name: Security scan
+
+# Every Monday, at every push and on demand:
+#  - ClamAV antivirus scan of all files (APKs scanned inside)
+#  - integrity: binaries unchanged and APKs signed by the expected certificates
+# A failed run sends an e-mail to the repository owner (GitHub default).
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  antivirus:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install ClamAV and update signatures
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clamav
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam --quiet
+          clamscan --version
+
+      - name: Scan all files
+        run: |
+          clamscan --recursive --infected --scan-archive=yes \
+            --max-filesize=200M --max-scansize=800M \
+            --exclude-dir='/\.git$' .
+
+  integrity:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check integrity of binary files
+        run: .github/scripts/verify.sh

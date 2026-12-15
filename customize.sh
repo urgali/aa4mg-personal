@@ -34,6 +34,42 @@ chooseport() {
 
 INSTALLED_APPS=""
 
+# ---------------------------------------------------------------------------
+# Root solution checks (Magisk / KernelSU / KernelSU Next / APatch)
+# ---------------------------------------------------------------------------
+# Since KernelSU 3.x (and KernelSU Next 3.x) the root solution itself no longer
+# mounts the "system" folder of modules: a *metamodule* has to do it
+# (meta-overlayfs, meta-magic_mount, meta-hybrid_mount, ...).
+# Without one, the Android Auto stub, its permissions and its overlay are never
+# placed on /product: Android Auto then runs as a normal user app, which only
+# shows media apps (no navigation apps).
+. "$MODPATH/common.sh"
+
+ui_print ""
+if [ "$KSU" = "true" ]; then
+    [ "$KSU_NEXT" = "true" ] && ROOT_NAME="KernelSU Next" || ROOT_NAME="KernelSU"
+    ui_print "Root: $ROOT_NAME (version code ${KSU_VER_CODE:-unknown}), Android API $API"
+    # Older KernelSU versions mounted modules by themselves;
+    # from 3.x a metamodule is required.
+    if has_metamodule; then
+        ui_print "Metamodule found: system files will be mounted."
+    else
+        ui_print ""
+        ui_print "!!! WARNING: no KernelSU metamodule found !!!"
+        ui_print "KernelSU 3.x does NOT mount module files on its own."
+        ui_print "If your KernelSU is 3.x or newer, install a metamodule"
+        ui_print "(meta-overlayfs from the KernelSU releases, or"
+        ui_print " meta-magic_mount), then reboot."
+        ui_print "Without it Android Auto stays a normal app and shows"
+        ui_print "ONLY media apps, no navigation apps."
+        ui_print ""
+    fi
+elif [ "$APATCH" = "true" ]; then
+    ui_print "Root: APatch, Android API $API"
+else
+    ui_print "Root: Magisk ${MAGISK_VER:-} (${MAGISK_VER_CODE:-?}), Android API $API"
+fi
+
 # Initialize installation
 ui_print ""
 ui_print "Installing AA dependency stubs for MicroG"
@@ -108,7 +144,12 @@ GMS_PATH=/data/data/com.google.android.gms/
 PHENOTYPE_DB_PATH="$GMS_PATH"databases/
 COPY_PHENOTYPE_DB="true"
 
-if [ -f "${PHENOTYPE_DB_PATH}/phenotype.db" ] ; then
+if [ ! -d "$GMS_PATH" ] ; then
+    ui_print "microG (com.google.android.gms) data folder not found:"
+    ui_print "skipping phenotype.db (it will be set up at next boot)."
+    COPY_PHENOTYPE_DB="false"
+    touch "$MODPATH/.pending_phenotype_db"
+elif [ -f "${PHENOTYPE_DB_PATH}/phenotype.db" ] ; then
     ui_print "*** Overwrite pre-existing phenotyope.db? ***"
     ui_print ""
     if chooseport 10 "NO"; then
@@ -120,40 +161,44 @@ if [ -f "${PHENOTYPE_DB_PATH}/phenotype.db" ] ; then
 fi
 
 if [ "$COPY_PHENOTYPE_DB" = "true" ] ; then
-  ui_print "Creating initial 'phenotype.db'..."
-
-  GMS_OWNER=$(stat -c '%U' "$GMS_PATH")
-  GMS_GROUP=$(stat -c '%G' "$GMS_PATH")
-
-  # Create the folder if missing + Inject the phenotype.db file
-  mkdir -p "$PHENOTYPE_DB_PATH"
-  cp "$MODPATH""$PHENOTYPE_DB_PATH"phenotype.db \
-      "$PHENOTYPE_DB_PATH"phenotype.db
-
-  # Restore correct ownership
-  chown -R "$GMS_OWNER" "$PHENOTYPE_DB_PATH"
-  chgrp -R "$GMS_GROUP" "$PHENOTYPE_DB_PATH"
+    ui_print "Creating initial 'phenotype.db'..."
+    copy_into_app_data "$GMS_PATH" \
+        "$MODPATH""$PHENOTYPE_DB_PATH"phenotype.db \
+        "$PHENOTYPE_DB_PATH"phenotype.db
 fi
 
 AA_PATH=/data/data/com.google.android.projection.gearhead/
 PHENOTYPE_PB_PATH="$AA_PATH"files/phenotype/shared/
 
-if [ ! -f "${PHENOTYPE_PB_PATH}com.google.android.projection.gearhead.pb" ] ; then
-    # Setup "vanilla" com.google.android.projection.gearhead.pb binary file.
-    # CoolWalk requirement, file cannot be modified..
-    ui_print "Setting up additional dependencies..."
-    AA_OWNER=$(stat -c '%U' "$AA_PATH")
-    AA_GROUP=$(stat -c '%U' "$AA_PATH")
-
-    # Create the folder if missing + Inject the binary .pb file
-    mkdir -p "$PHENOTYPE_PB_PATH"
-    cp "$MODPATH""$PHENOTYPE_PB_PATH"com.google.android.projection.gearhead.pb \
-        "$PHENOTYPE_PB_PATH"com.google.android.projection.gearhead.pb
-
-    # Restore correct ownership
-    chown -R "$AA_OWNER" "$AA_PATH"files/
-    chgrp -R "$AA_GROUP" "$AA_PATH"files/
+# Setup "vanilla" com.google.android.projection.gearhead.pb binary file.
+# CoolWalk requirement, file cannot be modified..
+# Only possible once Android Auto has its data folder: on a fresh install
+# (Android Auto not installed yet) service.sh does it at a later boot,
+# instead of creating the folder here with the wrong owner.
+if [ -d "$AA_PATH" ] ; then
+    if [ ! -f "${PHENOTYPE_PB_PATH}com.google.android.projection.gearhead.pb" ] ; then
+        ui_print "Setting up additional dependencies..."
+        copy_into_app_data "$AA_PATH" \
+            "$MODPATH""$PHENOTYPE_PB_PATH"com.google.android.projection.gearhead.pb \
+            "$PHENOTYPE_PB_PATH"com.google.android.projection.gearhead.pb
+    fi
+else
+    touch "$MODPATH/.pending_gearhead_pb"
 fi
+
+# Android 16 (API 36): use the Android Auto stub, overlay and permissions
+# taken from NikGapps-Addon-16-AndroidAuto-20260222.
+# The A16 overlay needs API 36; older Android versions keep the previous files.
+if [ "$API" -ge 36 ] ; then
+    ui_print "Android 16+: using the Android 16 Android Auto stub and overlay"
+    cp -f "$MODPATH/a16/priv-app/AndroidAutoStubPrebuilt/AndroidAutoStubPrebuilt.apk" \
+        "$MODPATH/system/product/priv-app/AndroidAutoStubPrebuilt/AndroidAutoStubPrebuilt.apk"
+    cp -f "$MODPATH/a16/overlay/AndroidAutoOverlay.apk" \
+        "$MODPATH/system/product/overlay/AndroidAutoOverlay.apk"
+    # The precompiled oat files belong to the old stub
+    rm -rf "$MODPATH/system/product/priv-app/AndroidAutoStubPrebuilt/oat"
+fi
+rm -rf "$MODPATH/a16"
 
 # At this point, the module is ready for A13
 # We need to make some changes for A11 and A12
@@ -190,6 +235,13 @@ if [ $AAXLU = "true" ] ; then
     ui_print "*** Please also have a look at the README            ***"
     ui_print "*** for instructions on how to activate              ***"
     ui_print "*** XLauncher Unlocked's XPosed module               ***"
+fi
+if [ "$KSU" = "true" ] ; then
+    ui_print ""
+    ui_print "*** KernelSU: after reboot, the module description    ***"
+    ui_print "*** in the manager says whether Android Auto is a     ***"
+    ui_print "*** privileged system app (needed for navigation).    ***"
+    ui_print "*** The Action button shows a full report.            ***"
 fi
 ui_print ""
 ui_print ""

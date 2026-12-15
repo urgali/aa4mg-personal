@@ -1,0 +1,64 @@
+name: Build module ZIP
+
+# Builds the flashable ZIP at every push and pull request.
+# Pushing a tag like v0.7.0 also publishes it as a GitHub release.
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check integrity of binary files
+        run: .github/scripts/verify.sh
+
+      - name: Check script syntax
+        run: |
+          for f in customize.sh common.sh service.sh action.sh uninstall.sh; do
+            sh -n "$f" && echo "OK  $f"
+          done
+
+      - name: Build ZIP
+        id: zip
+        run: |
+          version=$(grep '^version=' module.prop | sed 's/^version=aa4mg //; s/ .*//')
+          name="aa4mg-v${version}.zip"
+          zip -9 -r "$name" . -x '.git/*' '.github/*' '.gitignore' 'SHA256SUMS' '*.zip'
+          unzip -l "$name"
+          sha256sum "$name" | tee "$name.sha256"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.zip.outputs.name }}
+          path: |
+            ${{ steps.zip.outputs.name }}
+            ${{ steps.zip.outputs.name }}.sha256
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(grep '^version=' module.prop | sed 's/^version=aa4mg //; s/ .*//')
+          name="aa4mg-v${version}.zip"
+          zip -9 -r "$name" . -x '.git/*' '.github/*' '.gitignore' 'SHA256SUMS' '*.zip'
+          sha256sum "$name" > "$name.sha256"
+          gh release create "$GITHUB_REF_NAME" "$name" "$name.sha256" \
+            --title "aa4mg $GITHUB_REF_NAME" --notes-file CHANGELOG

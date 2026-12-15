@@ -1,7 +1,6 @@
 id=aa4mg
 name=Android Auto 4 MicroG
-version=aa4mg 0.6.4
-versionCode=2507011
-author=sn00x, Byreqz & Rikj000
-description=Install Android Auto, optional stubs and XLauncher Unlocked on top of MicroG!
-updateJson=https://raw.githubusercontent.com/sn-00-x/aa4mg/master/update.json
+version=aa4mg 0.7.0 (A16 + KernelSU)
+versionCode=2612150
+author=sn00x, Byreqz & Rikj000 (A16 + KernelSU fork)
+description=Install Android Auto, optional stubs and XLauncher Unlocked on top of MicroG! Works with Magisk, KernelSU, KernelSU Next and APatch.
