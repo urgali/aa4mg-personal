@@ -1,7 +1,7 @@
 name: Build module ZIP
 
 # Builds the flashable ZIP at every push (any branch) and pull request.
-# Pushing a tag like v0.7.1 also publishes it as a GitHub release.
+# Pushing a tag like v0.7.2 also publishes it as a GitHub release.
 on:
   push:
     branches: ['**']
@@ -32,12 +32,32 @@ jobs:
             echo "OK  $f"
           done
 
+      - name: ShellCheck
+        run: |
+          command -v shellcheck >/dev/null || { sudo apt-get update && sudo apt-get install -y shellcheck; }
+          shellcheck --version
+          files="customize.sh common.sh service.sh action.sh .github/scripts/test-copy.sh .github/scripts/check-version.sh"
+          # Errors stop the build; warnings are listed without stopping it
+          shellcheck -s sh -S error $files
+          shellcheck -s sh -S warning $files || echo "::warning::ShellCheck warnings above (not blocking)"
+
+      - name: Test the copy into Android Auto's data folder (symbolic links)
+        run: |
+          sh .github/scripts/test-copy.sh
+          bash --posix .github/scripts/test-copy.sh
+
+      - name: Check version, update.json and tag
+        run: |
+          tag=""
+          case "$GITHUB_REF" in refs/tags/*) tag="$GITHUB_REF_NAME" ;; esac
+          sh .github/scripts/check-version.sh "$tag"
+
       - name: Build ZIP
         id: zip
         run: |
           version=$(grep '^version=' module.prop | sed 's/^version=aa4mg //; s/ .*//')
           name="aa4mg-v${version}.zip"
-          zip -9 -r "$name" . -x '.git/*' '.github/*' '.gitignore' 'SHA256SUMS' '*.zip'
+          zip -9 -r "$name" . -x '.git/*' '.github/*' '.gitignore' 'SHA256SUMS' 'SECURITY.md' 'update.json' '*.zip'
           unzip -l "$name"
           sha256sum "$name" | tee "$name.sha256"
           echo "name=$name" >> "$GITHUB_OUTPUT"

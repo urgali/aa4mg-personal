@@ -83,7 +83,6 @@ fi
 # Initialize installation
 ui_print ""
 ui_print "Installing AA dependency stubs for MicroG"
-ui_print "+ XLauncher Unlocked..."
 ui_print ""
 ui_print "*** Please answer using volume keys ***"
 ui_print "*** Volume UP (+)   = YES           ***"
@@ -130,22 +129,6 @@ else
     ui_print "Excluded Fake Google Search stub from installation..."
 fi
 
-# Ask for Android Auto - XLauncher Unlocked
-ui_print ""
-ui_print "*** Install Android Auto - XLauncher Unlocked? ***"
-ui_print "*** Recommended for enabling 3rd party apps    ***"
-ui_print ""
-AAXLU="true"
-if chooseport 10 "YES"; then
-    ui_print "Android Auto - XLauncher Unlocked will be installed on next reboot!"
-    [ -n "$INSTALLED_APPS" ] && INSTALLED_APPS="$INSTALLED_APPS,"
-    INSTALLED_APPS="${INSTALLED_APPS}Android Auto - XLauncher Unlocked"
-else
-    rm -r "$MODPATH/system/product/app/XLauncherUnlocked";
-    ui_print "Excluded Android Auto - XLauncher Unlocked from installation..."
-    AAXLU="false"
-fi
-
 # Earlier versions also copied a phenotype.db of Google Play services into
 # microG's data folder: microG never reads that file (it provides the
 # Android Auto flags itself), so it is no longer shipped.
@@ -164,7 +147,8 @@ if [ -d "$AA_PATH" ] ; then
         ui_print "Setting up additional dependencies..."
         copy_into_app_data "$AA_PATH" \
             "$MODPATH""$PHENOTYPE_PB_PATH"com.google.android.projection.gearhead.pb \
-            "$PHENOTYPE_PB_PATH"com.google.android.projection.gearhead.pb
+            "$PHENOTYPE_PB_PATH"com.google.android.projection.gearhead.pb \
+            || ui_print "Skipped: unexpected link or file in Android Auto's data folder"
     fi
 else
     touch "$MODPATH/.pending_gearhead_pb"
@@ -216,11 +200,6 @@ ui_print ""
 ui_print "*** Please re-boot your device,                      ***"
 ui_print "*** and then update Android Auto (e.g. with Aurora)! ***"
 ui_print ""
-if [ $AAXLU = "true" ] ; then
-    ui_print "*** Please also have a look at the README            ***"
-    ui_print "*** for instructions on how to activate              ***"
-    ui_print "*** XLauncher Unlocked's XPosed module               ***"
-fi
 if [ "$KSU" = "true" ] ; then
     ui_print ""
     ui_print "*** KernelSU: after reboot, the module description    ***"

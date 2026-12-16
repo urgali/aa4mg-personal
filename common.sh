@@ -43,40 +43,67 @@ needs_metamodule() {
     [ "$APATCH" = "true" ] && [ "${APATCH_VER_CODE:-0}" -ge 11219 ]
 }
 
-# Enabled module whose id or name matches the pattern (case-insensitive)
-module_present() {
-    for PROP in /data/adb/modules/*/module.prop; do
-        [ -f "$PROP" ] || continue
-        MDIR="${PROP%/module.prop}"
-        [ -f "$MDIR/disable" ] && continue
-        grep -qiE "^(id|name)=.*($1)" "$PROP" && return 0
-    done
-    return 1
-}
+# Android tools called by full path (busybox has no SELinux options);
+# the regression test points this to stand-ins.
+AA4MG_BIN="${AA4MG_BIN:-/system/bin}"
 
 # Copy a file into an app's data folder with the app's owner and SELinux
 # label (taken from the app folder itself, categories included).
-# $1 = app data dir, $2 = source file, $3 = destination file
+# $1 = app data dir, $2 = source file, $3 = destination file inside $1
+# The app can write in its own folder, so nothing found there is trusted:
+# the app is stopped first, a symbolic link at any level stops the copy,
+# and owner, mode and label are changed only on the copied file and on
+# folders created here, never on folders that already existed.
+# Returns 1, changing nothing outside the app folder, when a check fails.
 copy_into_app_data() {
     APP_DIR="${1%/}"
     SRC="$2"
     DST="$3"
+    # A plain path inside the app folder: no "..", ".", "//"
+    case "$DST" in
+        "$APP_DIR"/?*) ;;
+        *) return 1 ;;
+    esac
+    case "$DST/" in
+        */../*|*/./*|*//*) return 1 ;;
+    esac
+    [ -f "$SRC" ] && [ ! -L "$SRC" ] || return 1
+    [ -d "$APP_DIR" ] && [ ! -L "$APP_DIR" ] || return 1
+    # A stopped app cannot swap a folder for a link while we work
+    # (it starts again when opened or connected to the car)
+    am force-stop "${APP_DIR##*/}" >/dev/null 2>&1
     OWNER=$(stat -c '%u' "$APP_DIR")
     GROUP=$(stat -c '%g' "$APP_DIR")
-    CTX=$(/system/bin/ls -dZ "$APP_DIR" | awk '{print $1}')
-    mkdir -p "$(dirname "$DST")"
-    cp -f "$SRC" "$DST"
-    chown "$OWNER:$GROUP" "$DST"
-    chmod 0660 "$DST"
-    [ -n "$CTX" ] && /system/bin/chcon "$CTX" "$DST"
-    # Folders we created below the app folder
-    D="$(dirname "$DST")"
-    while [ "$D" != "$APP_DIR" ] && [ "$D" != "/" ]; do
-        chown "$OWNER:$GROUP" "$D"
-        chmod 0771 "$D"
-        [ -n "$CTX" ] && /system/bin/chcon "$CTX" "$D"
-        D="$(dirname "$D")"
+    [ -n "$OWNER" ] && [ -n "$GROUP" ] || return 1
+    CTX=$("$AA4MG_BIN/ls" -dZ "$APP_DIR" | awk '{print $1}')
+    # Down from the app folder, one level at a time
+    REL="${DST#"$APP_DIR"/}"
+    D="$APP_DIR"
+    while [ "${REL#*/}" != "$REL" ]; do
+        D="$D/${REL%%/*}"
+        REL="${REL#*/}"
+        if [ -L "$D" ]; then
+            return 1
+        elif [ -d "$D" ]; then
+            continue
+        elif [ -e "$D" ]; then
+            return 1
+        fi
+        # Mode set at creation: no chmod, which would follow a link
+        mkdir -m 0771 "$D" || return 1
+        chown -h "$OWNER:$GROUP" "$D"
+        [ -n "$CTX" ] && "$AA4MG_BIN/chcon" -h "$CTX" "$D"
     done
+    # The file itself: only a missing file or a plain file is replaced
+    if [ -L "$DST" ] || { [ -e "$DST" ] && [ ! -f "$DST" ]; }; then
+        return 1
+    fi
+    rm -f "$DST"
+    cp "$SRC" "$DST" || return 1
+    chmod 0660 "$DST"
+    chown -h "$OWNER:$GROUP" "$DST"
+    [ -n "$CTX" ] && "$AA4MG_BIN/chcon" -h "$CTX" "$DST"
+    return 0
 }
 
 # One package manager call for the whole report: lines "package path installer"
@@ -283,34 +310,6 @@ Android Auto version $AA_VER
     [ -z "$NAV_FOUND" ] && R="$R
 [--] no known navigation app found"
 
-    # 6. XLauncher Unlocked (optional) needs LSPosed, which needs Zygisk
-    if pkg_installed com.google.android.projection.gearhead.xunlocked; then
-        R="$R
-[OK] XLauncher Unlocked installed"
-    else
-        R="$R
-[--] XLauncher Unlocked not installed"
-    fi
-    if [ "$KSU" = "true" ] || [ "$APATCH" = "true" ]; then
-        # ZygiskNext (id zygisksu), ReZygisk, NeoZygisk; not LSPosed (id zygisk_lsposed)
-        if module_present 'zygisksu|zygisk ?next|rezygisk|neozygisk'; then
-            R="$R
-[OK] Zygisk module present (ZygiskNext / ReZygisk / NeoZygisk)"
-        else
-            R="$R
-[--] no Zygisk module (only needed for LSPosed)"
-        fi
-    fi
-    if module_present 'lsposed'; then
-        R="$R
-[OK] LSPosed present: enable XLauncher Unlocked in LSPosed with
-     only Android Auto in its scope"
-    else
-        R="$R
-[--] LSPosed not found (only needed for apps that Android Auto
-     still hides)"
-    fi
-
     STATUS_REPORT="$R"
     if [ -n "$PROBLEM" ]; then
         STATUS_SHORT="❌ $PROBLEM. Press Action for the full report."
@@ -345,6 +344,7 @@ do_pending_setup() {
     PB=files/phenotype/shared/$AA_PKG.pb
     [ -d "$AA_PATH" ] || return 0
     if [ ! -f "$AA_PATH/$PB" ]; then
+        # A refused copy (unsafe path) is not retried at every boot
         copy_into_app_data "$AA_PATH" "$MODDIR/data/data/$AA_PKG/$PB" "$AA_PATH/$PB"
     fi
     rm -f "$MODDIR/.pending_gearhead_pb"

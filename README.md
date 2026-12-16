@@ -14,6 +14,8 @@
 > - Built-in [diagnostic report](#diagnostic-report) (module description + Action button)
 > - Fixes to file ownership and SELinux labels of the copied phenotype file
 > - The 15 MB `phenotype.db` of Google Play services is no longer shipped (microG never reads it)
+> - XLauncher Unlocked is no longer shipped (no release since 2023); see [3rd party apps](#3rd-party-apps)
+> - Automatic updates from the root manager (from the version after 0.7.2)
 >
 > These changes are not made or reviewed by the original authors: please do not report
 > problems of this fork upstream. Full list in [CHANGELOG](CHANGELOG).
@@ -23,11 +25,13 @@
 > an antivirus scan (ClamAV) and an integrity check run
 > ([Security scan](../../actions/workflows/security.yml)): binaries must match
 > `SHA256SUMS` and every APK must be signed with the certificate listed in
-> `.github/apk-certs.txt`. Pushing a tag like `v0.7.1` publishes the ZIP as a release.
+> `.github/apk-certs.txt`. Pushing a tag like `v0.7.2` publishes the ZIP as a release.
 > The Monday scan and Dependabot use the **default branch** only, and GitHub pauses the
 > Monday scan after 60 days without commits: turn it back on in the Actions tab.
+> Every build also runs ShellCheck on the scripts and a test that symbolic links in
+> Android Auto's data folder cannot redirect the module's copy (see [SECURITY.md](SECURITY.md)).
 
-This is a [Magisk](https://topjohnwu.github.io/Magisk/) / [KernelSU](https://kernelsu.org/) / [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next) / APatch module that provides an AA (Android Auto) stub as system app, optionally together with [XLauncher Unlocked](https://github.com/Rikj000/Android-Auto-XLauncher-Unlocked) and stubs for Google TTS, Google Maps & Google Search.
+This is a [Magisk](https://topjohnwu.github.io/Magisk/) / [KernelSU](https://kernelsu.org/) / [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next) / APatch module that provides an AA (Android Auto) stub as system app, optionally together with stubs for Google TTS, Google Maps & Google Search.
 It is intended to be used on de-googled devices running MicroG!
 
 If you instead prefer a non-root solution to be built into your own rom, please have a look at [Android Auto as user app with media apps support](https://github.com/sn-00-x/android-auto)
@@ -78,11 +82,7 @@ The module works the same as with Magisk, with these differences:
    the fake Google Maps, TTS and Search stubs are **not** installed (default NO).
 3. **Root installer in Aurora Store**: grant root to Aurora Store in the KernelSU manager,
    otherwise the "Root installer" method fails silently.
-4. **Zygisk for XLauncher Unlocked** (optional): KernelSU has no built-in Zygisk. LSPosed is
-   only needed for apps that Android Auto still hides even with microG Companion (see
-   [3rd party apps](#3rd-party-apps)); for it install a Zygisk implementation
-   (ZygiskNext, ReZygisk or NeoZygisk), then LSPosed.
-5. **Hiding modules from apps** ("Umount modules", NoMount app exclusions): do not exclude
+4. **Hiding modules from apps** ("Umount modules", NoMount app exclusions): do not exclude
    Android Auto, the navigation apps or the system (UID 1000).
 
 ## Diagnostic report
@@ -99,7 +99,7 @@ in the root manager:
 The **Action** button of the module (Magisk 28+, KernelSU, APatch) prints the full report:
 stub and permission list visible, Android Auto privileged / updated / installer,
 automotive projection role, overlay, Google stubs, installed navigation apps and who installed
-them, Zygisk and LSPosed. The same report is saved in `/data/adb/modules/aa4mg/status.txt`.
+them. The same report is saved in `/data/adb/modules/aa4mg/status.txt`.
 
 ### Only media apps, no navigation apps?
 
@@ -124,7 +124,9 @@ Check in the car before changing anything.
 
 Once the installation is complete:
 - [Android Auto](https://play.google.com/store/apps/details?id=com.google.android.projection.gearhead) can be updated through [Aurora Store](https://gitlab.com/AuroraOSS/AuroraStore).
-- aa4mg: flash the new ZIP from the [Releases](../../releases) of this fork
+- aa4mg: from the version after 0.7.2 the root manager (Magisk, KernelSU, KernelSU Next,
+  APatch) shows new versions of this fork by itself and installs them with its update button.
+  Up to 0.7.2 included, flash the new ZIP from the [Releases](../../releases) by hand.
 - After an **Android version upgrade** (for example 15 to 16), flash the aa4mg ZIP again:
   the installer picks the files for the Android version it runs on (the report warns).
 
@@ -165,24 +167,45 @@ Otherwise, first un-install the app, then you can use following ways to "install
 #### Android Auto still won't show some apps.
 Some apps have additional restrictions applied on them by AA,
 which leads to them still not showing up, even if "installed as Google Play Store".
-
-To unlock these apps we'll use the Xposed module, included by [Android Auto - XLauncher Unlocked](https://github.com/Rikj000/Android-Auto-XLauncher-Unlocked)
-
-1. Magisk => Settings => Magisk => Check `Zygisk`
-2. Install [LSPosed (Zygisk) + Shamiko](https://lsposed.org/)
-3. LSPosed => Modules => Android Auto - XLauncher Unlocked
-    - Check `Enable module`
-    - Check `Android Auto`
-4. Reboot
+Up to 0.7.1 this module shipped [Android Auto - XLauncher Unlocked](https://github.com/Rikj000/Android-Auto-XLauncher-Unlocked)
+for them (an Xposed module, needs LSPosed). It has had no release since April 2023 and is no longer shipped:
+updating to 0.7.2 removes it.
 
 ## Can not open Android Auto
 If you can not directly open the AA app after installation,
-then you can still access the AA settings through either of below ways:
+then you can still access the AA settings this way:
 
 - Settings => Connected Devices => Connection Preferences => Android Auto
-- [Android Auto - XLauncher Unlocked](https://github.com/Rikj000/Android-Auto-XLauncher-Unlocked) => Click
-    - Check `Set the next used launch option as default`
-    - Click `Classic` or `Material3` *(Choose which you prefer)*
+
+## Bundled files and where they come from
+
+Every binary file is byte-identical to the original module
+([sn-00-x/aa4mg](https://github.com/sn-00-x/aa4mg)), checked on 2026-12-16 against its
+`master` branch and its pull request #47. `SHA256SUMS` and `.github/apk-certs.txt` hold
+their hashes and signing certificates, checked by every build.
+
+| File | What it is | Origin |
+|---|---|---|
+| `system/product/priv-app/AndroidAutoStubPrebuilt/` | Android Auto stub (Android 11-15) | upstream `master` |
+| `system/product/overlay/AndroidAutoOverlay.apk` | Android Auto overlay (Android 11-15) | upstream `master` |
+| `a16/priv-app/AndroidAutoStubPrebuilt/` | Android Auto stub (Android 16+) | upstream PR #47 (NikGapps-Addon-16-AndroidAuto-20260222) |
+| `a16/overlay/AndroidAutoOverlay.apk` | Android Auto overlay (Android 16+) | upstream PR #47 (NikGapps) |
+| `system/product/app/Maps/`, `app/GoogleTTS/`, `priv-app/Velvet/` | fake Google Maps, Speech Services and Search stubs | upstream `master` ([SolidHal](https://github.com/SolidHal/android-auto-stub) stubs) |
+| `data/.../com.google.android.projection.gearhead.pb` | Android Auto settings file, copied once into Android Auto's data folder | upstream `master` |
+
+## Permissions
+
+`system/product/etc/permissions/com.google.android.projection.gearhead.xml` is the
+privileged-permission list that Android requires for a privileged system app; it is the
+file of upstream pull request #47 (NikGapps), used on every Android version. By itself it
+grants nothing:
+
+- Android gives an updated system app only the privileged permissions that its stub also
+  requests: entries the stub does not request have no effect.
+- Contacts, call log, phone, SMS, microphone and location are runtime permissions:
+  Android still asks you, and you can deny or revoke them in Settings.
+- On ROMs that enforce the list, a missing entry for a permission the stub requests can stop
+  the phone from booting, so entries are not removed without checking the stub.
 
 ## Build
 
@@ -190,15 +213,21 @@ GitHub Actions builds the ZIP at every push (Actions tab, workflow "Build module
 Locally:
 
 ```bash
-zip -9 -r aa4mg.zip . -x '.git/*' '.github/*' '.gitignore' 'SHA256SUMS' '*.zip'
+zip -9 -r aa4mg.zip . -x '.git/*' '.github/*' '.gitignore' 'SHA256SUMS' 'SECURITY.md' 'update.json' '*.zip'
 ```
 
 If a binary file is changed on purpose, update `SHA256SUMS` (and `.github/apk-certs.txt`
 for a new APK signer), otherwise the integrity check fails.
+
+**New release**: in one commit raise `version` and `versionCode` in `module.prop`, write the
+same values and the new tag in `update.json`, add the version on top of `CHANGELOG`; push,
+wait until the build of that push is green (Actions tab), then push the tag (`v` + version).
+The build stops if these do not match. Between the push and the release (a few minutes) the
+manager may already offer the update but cannot download it yet.
 
 ## Credits
 
 - **Nikhil Menghani** for [NikGapps](https://nikgapps.com/)
 - **[@braga2](https://github.com/braga2)** for his [tutorial on xda](https://forum.xda-developers.com/t/microg-android-auto-fully-working.4319159/page-6)
 - **[@SolidHal](https://github.com/SolidHal)** for the initial [dependency stub APKs](https://github.com/SolidHal/android-auto-stub)
-- **[@Rikj000](https://github.com/Rikj000)** for [Android Auto - XLauncher Unlocked](https://github.com/Rikj000/Android-Auto-XLauncher-Unlocked)
+- **[@Rikj000](https://github.com/Rikj000)** for [Android Auto - XLauncher Unlocked](https://github.com/Rikj000/Android-Auto-XLauncher-Unlocked) (shipped up to 0.7.1)

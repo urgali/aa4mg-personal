@@ -1,3 +1,21 @@
+v0.7.2 (A11, A12, A13, A14, A15, A16, A17) - fork
+
+- Android Auto - XLauncher Unlocked is no longer shipped (no release since April 2023):
+  the install question, the report lines about it, Zygisk and LSPosed are gone.
+  Updating to 0.7.2 removes the app.
+- The copy of the Android Auto settings file into Android Auto's data folder no longer
+  follows symbolic links: Android Auto is stopped first (open it once afterwards if
+  wireless Android Auto does not start by itself), a link or an unexpected file at any
+  level stops the copy, and owner, mode and SELinux label are changed only on the copied
+  file and on folders created by the module (before, existing folders were changed too).
+- Automatic updates: module.prop points to update.json of this fork, so the root manager
+  offers the next versions by itself (0.7.2 itself is installed by hand).
+- GitHub Actions: ShellCheck, a regression test of the copy with symbolic links, and a
+  check that module.prop, update.json and the release tag describe the same version.
+- README: origin of every bundled file (byte-identical to upstream, checked 2026-12-16),
+  what the permission list does and does not grant, how to make a release.
+- New SECURITY.md: what the module does as root, what is checked, limits.
+
 v0.7.1 (A11, A12, A13, A14, A15, A16, A17) - fork
 
 - The 15 MB phenotype.db of Google Play services is no longer shipped or copied into
