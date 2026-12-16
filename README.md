@@ -1,8 +1,8 @@
 # Android Auto 4 MicroG (for A11, A12, A13, A14, A15, A16, A17)
 
 > **This is a personal fork of [sn-00-x/aa4mg](https://github.com/sn-00-x/aa4mg)**
-> (Android Auto 4 MicroG by sn00x, Byreqz & Rikj000).
-> All credit for the original module goes to its authors.
+> (Android Auto 4 MicroG by sn00x, Rikj000 & byReqz, with its other contributors).
+> All credit for the original module goes to its authors: see [Credits](#credits).
 >
 > The fork was adapted with **[Claude](https://claude.com/claude-code)** (Anthropic's AI)
 > to make it usable on **Android 16 / 17** and with **KernelSU / KernelSU Next**:
@@ -12,10 +12,11 @@
 >   on Android 17); older Android unchanged
 > - KernelSU / KernelSU Next / APatch metamodule check at install
 > - Built-in [diagnostic report](#diagnostic-report) (module description + Action button)
-> - Fixes to file ownership and SELinux labels of the copied phenotype file
+> - Fixes to file ownership and SELinux labels of the copied phenotype file; the copy refuses
+>   symbolic links in Android Auto's data folder (see [SECURITY.md](SECURITY.md))
 > - The 15 MB `phenotype.db` of Google Play services is no longer shipped (microG never reads it)
 > - XLauncher Unlocked is no longer shipped (no release since 2023); see [3rd party apps](#3rd-party-apps)
-> - Automatic updates from the root manager (from the version after 0.7.2)
+> - Automatic updates from the root manager (see [Updates](#updates))
 >
 > These changes are not made or reviewed by the original authors: please do not report
 > problems of this fork upstream. Full list in [CHANGELOG](CHANGELOG).
@@ -25,7 +26,7 @@
 > an antivirus scan (ClamAV) and an integrity check run
 > ([Security scan](../../actions/workflows/security.yml)): binaries must match
 > `SHA256SUMS` and every APK must be signed with the certificate listed in
-> `.github/apk-certs.txt`. Pushing a tag like `v0.7.2` publishes the ZIP as a release.
+> `.github/apk-certs.txt`. Pushing a tag like `v0.7.3` publishes the ZIP as a release.
 > The Monday scan and Dependabot use the **default branch** only, and GitHub pauses the
 > Monday scan after 60 days without commits: turn it back on in the Actions tab.
 > Every build also runs ShellCheck on the scripts and a test that symbolic links in
@@ -42,15 +43,16 @@ If you instead prefer a non-root solution to be built into your own rom, please 
 Settings => Apps => See all apps => Android Auto => Triple dot icon *(top right corner)* => Uninstall updates
 
 **Otherwise you may end up with an un-boot-able device.**
-If the AA system app is missing *(by disabling `aa4mg` or booting without Magisk)*,
+If the AA system app is missing *(by disabling `aa4mg` or booting without root)*,
 but the AA update installed is still present,
 your device may fail to boot due to permission errors!
 
 ## Installation
 
 1. Install de-googled ROM with microG (for example [LineageOS for MicroG](https://lineage.microg.org/))
-2. Install [Magisk](https://topjohnwu.github.io/Magisk/install.html)
-3. Install the aa4mg ZIP of this fork ([Releases](../../releases)) through the Magisk / KernelSU manager => Reboot
+2. Install a root solution: [Magisk](https://topjohnwu.github.io/Magisk/install.html),
+   KernelSU / KernelSU Next (with a metamodule, see [below](#kernelsu--kernelsu-next)) or APatch
+3. Install the aa4mg ZIP of this fork ([Releases](../../releases)) through the Magisk / KernelSU / APatch manager => Reboot
     *(Select the desired dependency stubs with the volume keys during the installation process)*
 4. Install [Android Auto](https://play.google.com/store/apps/details?id=com.google.android.projection.gearhead) through [Aurora Store](https://gitlab.com/AuroraOSS/AuroraStore),
     use `Root installer` or `Aurora Services` as installation method to "install as Google Play Store".
@@ -58,9 +60,9 @@ your device may fail to boot due to permission errors!
 5. **(Optional)** Settings => Apps => See all apps => Android Auto => Mobile data & Wi-Fi => UnCheck all - ***WARNING:*** **THIS WILL MAKE IT IMPOSSIBLE TO CONNECT WIRELESSLY**. If you want to use Android Auto wirelessly you should keep these options enabled (already enabled by default) and skip this step. This step only provides further privacy.
 6. Settings => Notifications => Device & app notifications => Android Auto => Check `Allow Notification Access` => Allow
    ([A15] Settings => Notifications => Notification read, reply & control)
-7. [A15 and LineageOS based]  Settings => Security & privacy => Privacy controls => Permissions manager => Check Android Auto is allowed in every permisssion, especcialy Call logs and Phone.
-   (sometimes you can refuse permission by mistake when popup came prompt, here you cane change that)
-8.Settings => Connected Devices => Connection Preferences => Android Auto
+7. [A15 and LineageOS based]  Settings => Security & privacy => Privacy controls => Permissions manager => Check Android Auto is allowed in every permission, especially Call logs and Phone.
+   (a permission refused by mistake in a popup can be changed here)
+8. Settings => Connected Devices => Connection Preferences => Android Auto
     - About => Tap `Version` a lot => Accept PopUp to become a developer
     - Triple dot icon *(top right corner)* => Developer Settings
         - Application Mode => Developer
@@ -124,9 +126,9 @@ Check in the car before changing anything.
 
 Once the installation is complete:
 - [Android Auto](https://play.google.com/store/apps/details?id=com.google.android.projection.gearhead) can be updated through [Aurora Store](https://gitlab.com/AuroraOSS/AuroraStore).
-- aa4mg: from the version after 0.7.2 the root manager (Magisk, KernelSU, KernelSU Next,
+- aa4mg: with 0.7.2 or newer installed, the root manager (Magisk, KernelSU, KernelSU Next,
   APatch) shows new versions of this fork by itself and installs them with its update button.
-  Up to 0.7.2 included, flash the new ZIP from the [Releases](../../releases) by hand.
+  From older versions, flash the new ZIP from the [Releases](../../releases) by hand once.
 - After an **Android version upgrade** (for example 15 to 16), flash the aa4mg ZIP again:
   the installer picks the files for the Android version it runs on (the report warns).
 
@@ -169,7 +171,7 @@ Some apps have additional restrictions applied on them by AA,
 which leads to them still not showing up, even if "installed as Google Play Store".
 Up to 0.7.1 this module shipped [Android Auto - XLauncher Unlocked](https://github.com/Rikj000/Android-Auto-XLauncher-Unlocked)
 for them (an Xposed module, needs LSPosed). It has had no release since April 2023 and is no longer shipped:
-updating to 0.7.2 removes it.
+updating to 0.7.2 or newer removes it.
 
 ## Can not open Android Auto
 If you can not directly open the AA app after installation,
@@ -227,7 +229,38 @@ manager may already offer the update but cannot download it yet.
 
 ## Credits
 
+This fork is built on the work of the original project and of the people it credits.
+
+**Original project: [Android Auto 4 MicroG (aa4mg)](https://github.com/sn-00-x/aa4mg)**
+
+- **[sn00x (@sn-00-x)](https://github.com/sn-00-x)**: author and maintainer of aa4mg (and of
+  [Android Auto as user app](https://github.com/sn-00-x/android-auto))
+- **[@Rikj000](https://github.com/Rikj000)**: co-author of aa4mg, author of
+  [Android Auto - XLauncher Unlocked](https://github.com/Rikj000/Android-Auto-XLauncher-Unlocked)
+  (shipped up to 0.7.1) and [King Installer](https://github.com/Rikj000/KingInstaller)
+- **[@byReqz](https://github.com/byReqz)**: co-author of aa4mg
+- the other [contributors of aa4mg](https://github.com/sn-00-x/aa4mg/graphs/contributors)
+  (bioluks, 3-w-c, curbengh, nicman23, tosiek)
+- **[@alpianon](https://github.com/alpianon)**: Android 16 support,
+  [upstream pull request #47](https://github.com/sn-00-x/aa4mg/pull/47), whose Android Auto
+  stub, overlay and permission list this fork uses
+
+**Credited by the original project**
+
 - **Nikhil Menghani** for [NikGapps](https://nikgapps.com/)
 - **[@braga2](https://github.com/braga2)** for his [tutorial on xda](https://forum.xda-developers.com/t/microg-android-auto-fully-working.4319159/page-6)
 - **[@SolidHal](https://github.com/SolidHal)** for the initial [dependency stub APKs](https://github.com/SolidHal/android-auto-stub)
-- **[@Rikj000](https://github.com/Rikj000)** for [Android Auto - XLauncher Unlocked](https://github.com/Rikj000/Android-Auto-XLauncher-Unlocked) (shipped up to 0.7.1)
+
+**Also used**
+
+- [microG](https://microg.org/): its Companion lets Android Auto show navigation apps not
+  installed from the Play Store
+- [Magisk](https://github.com/topjohnwu/Magisk), [KernelSU](https://kernelsu.org/),
+  [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next) and APatch, and the
+  KernelSU metamodules that mount the module files
+
+## License
+
+The original project publishes no license file. This fork is an unofficial, personal,
+non-commercial adaptation: all rights to the original code and files stay with their
+authors, and the bundled APKs belong to their respective owners.

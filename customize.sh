@@ -173,17 +173,17 @@ echo "$API" > "$MODPATH/.install_api"
 
 # At this point, the module is ready for A13
 # We need to make some changes for A11 and A12
-if [ $API -lt 33 ] ; then
-    mv $MODPATH/system/product/* $MODPATH/system/
-    rm -rf $MODPATH/system/product
+if [ "$API" -lt 33 ] ; then
+    mv "$MODPATH"/system/product/* "$MODPATH/system/"
+    rm -rf "$MODPATH/system/product"
 fi
 
-if [ $API -lt 31 ] ; then
+if [ "$API" -lt 31 ] ; then
     # is this really needed for A11?
     if [ -f "$MODPATH/system/priv-app/Velvet/Velvet.apk" ] ; then
-        mkdir -p $MODPATH/system/app/QuickSearchBox
-        mv $MODPATH/system/priv-app/Velvet/Velvet.apk $MODPATH/system/app/QuickSearchBox/QuickSearchBox.apk
-        rm -rf $MODPATH/system/priv-app/Velvet
+        mkdir -p "$MODPATH/system/app/QuickSearchBox"
+        mv "$MODPATH/system/priv-app/Velvet/Velvet.apk" "$MODPATH/system/app/QuickSearchBox/QuickSearchBox.apk"
+        rm -rf "$MODPATH/system/priv-app/Velvet"
     fi
 fi
 

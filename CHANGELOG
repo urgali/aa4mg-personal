@@ -1,3 +1,12 @@
+v0.7.3 (A11, A12, A13, A14, A15, A16, A17) - fork
+
+- Installer: the folder moves for Android 11 and 12 quote the module path (ShellCheck).
+- README: full credits to the original project (sn00x, Rikj000, byReqz and the other
+  contributors, alpianon for the Android 16 support), a License note (the original project
+  publishes no license), install steps for every root solution, updates explained for 0.7.2
+  and newer, typos fixed.
+- First version that 0.7.2 can receive as an automatic update from the root manager.
+
 v0.7.2 (A11, A12, A13, A14, A15, A16, A17) - fork
 
 - Android Auto - XLauncher Unlocked is no longer shipped (no release since April 2023):
