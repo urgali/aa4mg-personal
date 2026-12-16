@@ -1,3 +1,34 @@
+v0.7.1 (A11, A12, A13, A14, A15, A16, A17) - fork
+
+- The 15 MB phenotype.db of Google Play services is no longer shipped or copied into
+  microG's data folder: microG never reads it. The install question about it is gone.
+  A copy already placed by 0.7.0 is left untouched.
+- Report: a navigation app not installed as Play Store is no longer flagged as hidden
+  when microG Companion answers Android Auto's Play Store check (it accepts every app,
+  only while connected to the car). LSPosed and Zygisk are reported as optional.
+- Report: the overlay is OK only when it is enabled, not just installed
+- Boot report waits until the phone is unlocked (it ran at the lock screen and could not
+  see microG Companion's service, so navigation apps were wrongly flagged as hidden)
+- Report warns when Android was upgraded after the install (flash the ZIP again)
+- Metamodule check: a disabled metamodule no longer counts; APatch 11219+ checked too
+- Module description on KernelSU set as temporary, so a disabled module does not keep
+  showing an old status
+- Report: XLauncher Unlocked is enabled in LSPosed for Android Auto only (its only scope)
+- Report: navigation apps found also by their Android Auto service, not only from a
+  fixed list (CoMaps app.comaps added to the list too)
+- Report: one package-manager call for all apps instead of one or two per app
+- The module keeps its copy of the Android Auto phenotype file only until it is used
+- Removed update.json (it pointed to the original module's 0.6.4)
+- Removed uninstall.sh: it runs at early boot, before the package manager exists, so it
+  never removed the Android Auto updates (0.6.1 claim). Uninstall updates by hand first.
+- Removed the precompiled oat files: they belonged to the 0.6.3 stub and were ignored
+- README: Android 17, APatch metamodule, LSPosed optional, dead link removed
+- module.prop author: marked as unofficial fork
+- Install: volume-key detection simplified, typo and leftover debug output removed
+- GitHub Actions: release made from the ZIP already built (no second build), release
+  notes only for the new version, push on any branch; the script syntax check now fails
+  on any broken script (before, only the last one counted)
+
 v0.7.0 (A11, A12, A13, A14, A15, A16) - fork
 
 - Android 16: Android Auto stub and overlay from NikGapps-Addon-16-AndroidAuto-20260222,

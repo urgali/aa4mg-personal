@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/system/bin/sh
 
 # Define "detect Volume key input" helper
 chooseport() {
@@ -10,12 +10,12 @@ chooseport() {
     ui_print "Please answer within $DELAY seconds or $DEFAULT will be assumed."
 
     while [ "$REMAINING_DELAY" -gt 0 ]; do
-        timeout ${REMAINING_DELAY}s /system/bin/getevent -lqc 1 2>&1 > $TMPDIR/events &
+        timeout ${REMAINING_DELAY}s /system/bin/getevent -lqc 1 > "$TMPDIR/events" 2>/dev/null &
         wait $! 2>/dev/null # hide "Terminated" message
-        if (`grep -q 'KEY_VOLUMEUP *DOWN' $TMPDIR/events`); then
+        if grep -q 'KEY_VOLUMEUP *DOWN' "$TMPDIR/events"; then
             ui_print "Volume UP (+) = YES detected!"
             return 0 # 0 = True
-        elif (`grep -q 'KEY_VOLUMEDOWN *DOWN' $TMPDIR/events`); then
+        elif grep -q 'KEY_VOLUMEDOWN *DOWN' "$TMPDIR/events"; then
             ui_print "Volume DOWN (-) = NO detected!"
             return 1 # 1 = False
         fi
@@ -39,7 +39,7 @@ INSTALLED_APPS=""
 # ---------------------------------------------------------------------------
 # Since KernelSU 3.x (and KernelSU Next 3.x) the root solution itself no longer
 # mounts the "system" folder of modules: a *metamodule* has to do it
-# (meta-overlayfs, meta-magic_mount, meta-hybrid_mount, ...).
+# (meta-overlayfs, meta-hybrid_mount, NoMount, ...).
 # Without one, the Android Auto stub, its permissions and its overlay are never
 # placed on /product: Android Auto then runs as a normal user app, which only
 # shows media apps (no navigation apps).
@@ -47,8 +47,7 @@ INSTALLED_APPS=""
 
 ui_print ""
 if [ "$KSU" = "true" ]; then
-    [ "$KSU_NEXT" = "true" ] && ROOT_NAME="KernelSU Next" || ROOT_NAME="KernelSU"
-    ui_print "Root: $ROOT_NAME (version code ${KSU_VER_CODE:-unknown}), Android API $API"
+    ui_print "Root: KernelSU / KernelSU Next ${KSU_VER:-} (version code ${KSU_VER_CODE:-unknown}), Android API $API"
     # Older KernelSU versions mounted modules by themselves;
     # from 3.x a metamodule is required.
     if has_metamodule; then
@@ -58,14 +57,25 @@ if [ "$KSU" = "true" ]; then
         ui_print "!!! WARNING: no KernelSU metamodule found !!!"
         ui_print "KernelSU 3.x does NOT mount module files on its own."
         ui_print "If your KernelSU is 3.x or newer, install a metamodule"
-        ui_print "(meta-overlayfs from the KernelSU releases, or"
-        ui_print " meta-magic_mount), then reboot."
+        ui_print "(meta-overlayfs from the KernelSU releases,"
+        ui_print " meta-hybrid_mount or NoMount), then reboot."
         ui_print "Without it Android Auto stays a normal app and shows"
         ui_print "ONLY media apps, no navigation apps."
         ui_print ""
     fi
 elif [ "$APATCH" = "true" ]; then
-    ui_print "Root: APatch, Android API $API"
+    ui_print "Root: APatch ${APATCH_VER:-} (${APATCH_VER_CODE:-?}), Android API $API"
+    # APatch 11219 and newer mount module files only through a metamodule
+    if needs_metamodule && ! has_metamodule; then
+        ui_print ""
+        ui_print "!!! WARNING: no metamodule found !!!"
+        ui_print "APatch 11219+ does NOT mount module files on its own."
+        ui_print "Install a metamodule (meta-overlayfs, meta-hybrid_mount,"
+        ui_print "NoMount, ...), then reboot."
+        ui_print "Without it Android Auto stays a normal app and shows"
+        ui_print "ONLY media apps, no navigation apps."
+        ui_print ""
+    fi
 else
     ui_print "Root: Magisk ${MAGISK_VER:-} (${MAGISK_VER_CODE:-?}), Android API $API"
 fi
@@ -136,36 +146,10 @@ else
     AAXLU="false"
 fi
 
-# Setup "vanilla" phenotype.db SQLite database, pre-patched with AA-Tweaker.
-# Used to make Android Auto + apps work correctly, can be patched further with AA-Tweaker / manually.
+# Earlier versions also copied a phenotype.db of Google Play services into
+# microG's data folder: microG never reads that file (it provides the
+# Android Auto flags itself), so it is no longer shipped.
 ui_print ""
-
-GMS_PATH=/data/data/com.google.android.gms/
-PHENOTYPE_DB_PATH="$GMS_PATH"databases/
-COPY_PHENOTYPE_DB="true"
-
-if [ ! -d "$GMS_PATH" ] ; then
-    ui_print "microG (com.google.android.gms) data folder not found:"
-    ui_print "skipping phenotype.db (it will be set up at next boot)."
-    COPY_PHENOTYPE_DB="false"
-    touch "$MODPATH/.pending_phenotype_db"
-elif [ -f "${PHENOTYPE_DB_PATH}/phenotype.db" ] ; then
-    ui_print "*** Overwrite pre-existing phenotyope.db? ***"
-    ui_print ""
-    if chooseport 10 "NO"; then
-        ui_print "Overwriting phenotype.db"
-    else
-        ui_print "Keeping pre-existing phenotype.db"
-        COPY_PHENOTYPE_DB="false"
-    fi
-fi
-
-if [ "$COPY_PHENOTYPE_DB" = "true" ] ; then
-    ui_print "Creating initial 'phenotype.db'..."
-    copy_into_app_data "$GMS_PATH" \
-        "$MODPATH""$PHENOTYPE_DB_PATH"phenotype.db \
-        "$PHENOTYPE_DB_PATH"phenotype.db
-fi
 
 AA_PATH=/data/data/com.google.android.projection.gearhead/
 PHENOTYPE_PB_PATH="$AA_PATH"files/phenotype/shared/
@@ -185,8 +169,10 @@ if [ -d "$AA_PATH" ] ; then
 else
     touch "$MODPATH/.pending_gearhead_pb"
 fi
+# The module keeps its copy of the file only while the copy is pending
+[ -f "$MODPATH/.pending_gearhead_pb" ] || rm -rf "$MODPATH/data"
 
-# Android 16 (API 36): use the Android Auto stub, overlay and permissions
+# Android 16 and newer (API 36+): use the Android Auto stub and overlay
 # taken from NikGapps-Addon-16-AndroidAuto-20260222.
 # The A16 overlay needs API 36; older Android versions keep the previous files.
 if [ "$API" -ge 36 ] ; then
@@ -195,10 +181,11 @@ if [ "$API" -ge 36 ] ; then
         "$MODPATH/system/product/priv-app/AndroidAutoStubPrebuilt/AndroidAutoStubPrebuilt.apk"
     cp -f "$MODPATH/a16/overlay/AndroidAutoOverlay.apk" \
         "$MODPATH/system/product/overlay/AndroidAutoOverlay.apk"
-    # The precompiled oat files belong to the old stub
-    rm -rf "$MODPATH/system/product/priv-app/AndroidAutoStubPrebuilt/oat"
 fi
 rm -rf "$MODPATH/a16"
+# The files above were chosen for this Android version: the report warns
+# when Android is upgraded later
+echo "$API" > "$MODPATH/.install_api"
 
 # At this point, the module is ready for A13
 # We need to make some changes for A11 and A12
@@ -213,8 +200,6 @@ if [ $API -lt 31 ] ; then
         mkdir -p $MODPATH/system/app/QuickSearchBox
         mv $MODPATH/system/priv-app/Velvet/Velvet.apk $MODPATH/system/app/QuickSearchBox/QuickSearchBox.apk
         rm -rf $MODPATH/system/priv-app/Velvet
-
-        ls $MODPATH/system/app/QuickSearchBox -1
     fi
 fi
 
@@ -226,7 +211,7 @@ IFS=','
 for INSTALLED_APP in $INSTALLED_APPS ; do
     ui_print "    $INSTALLED_APP"
 done
-ui_print "successfull! 🎉"
+ui_print "successful! 🎉"
 ui_print ""
 ui_print "*** Please re-boot your device,                      ***"
 ui_print "*** and then update Android Auto (e.g. with Aurora)! ***"

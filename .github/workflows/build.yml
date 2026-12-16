@@ -1,10 +1,10 @@
 name: Build module ZIP
 
-# Builds the flashable ZIP at every push and pull request.
-# Pushing a tag like v0.7.0 also publishes it as a GitHub release.
+# Builds the flashable ZIP at every push (any branch) and pull request.
+# Pushing a tag like v0.7.1 also publishes it as a GitHub release.
 on:
   push:
-    branches: [master]
+    branches: ['**']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -15,16 +15,21 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    outputs:
+      name: ${{ steps.zip.outputs.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Check integrity of binary files
         run: .github/scripts/verify.sh
 
       - name: Check script syntax
         run: |
-          for f in customize.sh common.sh service.sh action.sh uninstall.sh; do
-            sh -n "$f" && echo "OK  $f"
+          for f in customize.sh common.sh service.sh action.sh; do
+            sh -n "$f" || { echo "::error::syntax error in $f"; exit 1; }
+            echo "OK  $f"
           done
 
       - name: Build ZIP
@@ -52,13 +57,17 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Build and publish release
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.name }}
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          NAME: ${{ needs.build.outputs.name }}
         run: |
-          version=$(grep '^version=' module.prop | sed 's/^version=aa4mg //; s/ .*//')
-          name="aa4mg-v${version}.zip"
-          zip -9 -r "$name" . -x '.git/*' '.github/*' '.gitignore' 'SHA256SUMS' '*.zip'
-          sha256sum "$name" > "$name.sha256"
-          gh release create "$GITHUB_REF_NAME" "$name" "$name.sha256" \
-            --title "aa4mg $GITHUB_REF_NAME" --notes-file CHANGELOG
+          # Notes: only the newest section of the CHANGELOG
+          awk 'NR > 1 && /^v[0-9]/ { exit } { print }' CHANGELOG > notes.txt
+          gh release create "$GITHUB_REF_NAME" "$NAME" "$NAME.sha256" \
+            --title "aa4mg $GITHUB_REF_NAME" --notes-file notes.txt

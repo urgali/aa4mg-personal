@@ -1,5 +1,6 @@
 # The module has no code dependencies; the only ones are the GitHub Actions
-# used by the workflows. Dependabot proposes their security updates weekly.
+# used by the workflows. Dependabot proposes every new version of them weekly
+# (version updates; read only from the default branch).
 version: 2
 updates:
   - package-ecosystem: github-actions

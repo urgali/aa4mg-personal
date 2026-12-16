@@ -1,6 +1,7 @@
 name: Security scan
 
-# Every Monday, at every push and on demand:
+# Every Monday (only from the default branch; GitHub pauses scheduled runs
+# after 60 days without commits), at every push and on demand:
 #  - ClamAV antivirus scan of all files (APKs scanned inside)
 #  - integrity: binaries unchanged and APKs signed by the expected certificates
 # A failed run sends an e-mail to the repository owner (GitHub default).
@@ -8,7 +9,7 @@ on:
   schedule:
     - cron: '17 5 * * 1'
   push:
-    branches: [master]
+    branches: ['**']
   pull_request:
   workflow_dispatch:
 
@@ -20,6 +21,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install ClamAV and update signatures
         run: |
@@ -39,5 +42,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Check integrity of binary files
         run: .github/scripts/verify.sh
