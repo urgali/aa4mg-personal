@@ -1,3 +1,22 @@
+v0.7.4 (A11, A12, A13, A14, A15, A16, A17) - fork
+
+- Android 12L, 13, 15 and 17 (and newer): Android Auto stub, overlay and permission list of
+  the NikGapps Android Auto addon of that version (12.1, 13 and 15: 20260204; 17: 20261119).
+  The overlay used up to 0.7.3 declares Android 14 as minimum version, which Android 12L
+  and 13 normally refuse to load.
+  Android 12L now places the module files in /product, as NikGapps does.
+  Android 11, 12, 14 and 16 keep exactly the files of 0.7.3.
+- Report: warns to flash aa4mg again after any Android upgrade that changes these files.
+- New monthly "Sources check" (GitHub Actions): compares the original module and the
+  NikGapps Android Auto addons (12L, 13, 14, 15, 16, 17) with .github/sources.txt and
+  fails, with an e-mail, when
+  something is new or cannot be read.
+- GitHub Actions run on Ubuntu 26.04; the actions were already at their latest versions.
+- Installer: warns on Android versions the module does not support (older than 11,
+  newer than 17).
+- README: supported Android versions (11 to 17) and the files used on each, a Testing note,
+  updates of the bundled files explained.
+
 v0.7.3 (A11, A12, A13, A14, A15, A16, A17) - fork
 
 - Installer: the folder moves for Android 11 and 12 quote the module path (ShellCheck).

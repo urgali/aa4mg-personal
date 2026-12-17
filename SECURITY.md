@@ -39,9 +39,16 @@ At every push (GitHub Actions, "Build module ZIP", which also makes the release)
 - the symbolic-link test of the copy into Android Auto's data folder;
 - `module.prop`, `update.json` and the release tag describe the same version.
 
-The binary files are byte-identical to the original module (see "Bundled files and where
-they come from" in the README). Their source code is not part of this repository: they
-cannot be rebuilt here, and these checks only show that they are the same files as upstream.
+On the 1st of every month (GitHub Actions, "Sources check"): the original module and the
+NikGapps Android Auto addons are compared with `.github/sources.txt`; the run fails (and
+GitHub sends an e-mail) when something changed or a source cannot be read. Nothing is
+downloaded into the module automatically.
+
+The binary files are byte-identical to the original module, except the files in `a12l/`,
+`a13/`, `a15/` and `a17/`, which come unchanged from the NikGapps Android Auto addons of
+those Android versions (see "Bundled files and where they come from" in the README). Their source code is not part of
+this repository: they cannot be rebuilt here, and these checks only show that they are the
+same files as their sources.
 
 ## Limits
 

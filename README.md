@@ -5,11 +5,13 @@
 > All credit for the original module goes to its authors: see [Credits](#credits).
 >
 > The fork was adapted with **[Claude](https://claude.com/claude-code)** (Anthropic's AI)
-> to make it usable on **Android 16 / 17** and with **KernelSU / KernelSU Next**:
+> to make it usable on **Android 16 / 17** and with **KernelSU / KernelSU Next**
+> (supported Android versions: [11 to 17](#supported-android-versions)):
 >
-> - Android 16 Android Auto stub and overlay (from NikGapps-Addon-16-AndroidAuto-20260222,
->   as proposed in upstream PR #47), chosen automatically on Android 16 and newer (also used
->   on Android 17); older Android unchanged
+> - Android 12L, 13, 15, 16 and 17: the Android Auto stub, overlay and permission list of the
+>   NikGapps Android Auto addon of that Android version, placed in `/product` as NikGapps
+>   does and chosen automatically (Android 16 files as proposed in upstream PR #47); see
+>   [Supported Android versions](#supported-android-versions)
 > - KernelSU / KernelSU Next / APatch metamodule check at install
 > - Built-in [diagnostic report](#diagnostic-report) (module description + Action button)
 > - Fixes to file ownership and SELinux labels of the copied phenotype file; the copy refuses
@@ -26,14 +28,39 @@
 > an antivirus scan (ClamAV) and an integrity check run
 > ([Security scan](../../actions/workflows/security.yml)): binaries must match
 > `SHA256SUMS` and every APK must be signed with the certificate listed in
-> `.github/apk-certs.txt`. Pushing a tag like `v0.7.3` publishes the ZIP as a release.
-> The Monday scan and Dependabot use the **default branch** only, and GitHub pauses the
-> Monday scan after 60 days without commits: turn it back on in the Actions tab.
+> `.github/apk-certs.txt`. Pushing a tag like `v0.7.4` publishes the ZIP as a release.
+> On the 1st of every month the [Sources check](../../actions/workflows/sources.yml) looks for
+> news in the sources of the bundled files (see [Updates](#updates)).
+> The scheduled runs and Dependabot use the **default branch** only, and GitHub pauses
+> scheduled runs after 60 days without commits: turn them back on in the Actions tab.
 > Every build also runs ShellCheck on the scripts and a test that symbolic links in
 > Android Auto's data folder cannot redirect the module's copy (see [SECURITY.md](SECURITY.md)).
 
 This is a [Magisk](https://topjohnwu.github.io/Magisk/) / [KernelSU](https://kernelsu.org/) / [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next) / APatch module that provides an AA (Android Auto) stub as system app, optionally together with stubs for Google TTS, Google Maps & Google Search.
 It is intended to be used on de-googled devices running MicroG!
+
+## Supported Android versions
+
+**Android 11 to Android 17** (API 30 to 37). The installer picks the files for the Android
+version it runs on:
+
+| Android | API | Android Auto stub, overlay and permission list | Placed in |
+|---|---|---|---|
+| 11, 12 | 30-31 | files of the original module (NikGapps ships the full Android Auto app there, not a stub) | `/system` |
+| 12L | 32 | NikGapps-Addon-12.1-AndroidAuto-20260204 | `/product` |
+| 13 | 33 | NikGapps-Addon-13-AndroidAuto-20260204 | `/product` |
+| 14 | 34 | files of the original module (the stub is the one of NikGapps-Addon-14-AndroidAuto-20260204) | `/product` |
+| 15 | 35 | NikGapps-Addon-15-AndroidAuto-20260204 | `/product` |
+| 16 | 36 | NikGapps-Addon-16-AndroidAuto-20260222 | `/product` |
+| 17 | 37 | NikGapps-Addon-17-AndroidAuto-20261119 | `/product` |
+
+The overlay of the original module declares Android 14 as its minimum version, and Android
+normally refuses to load a system overlay that needs a newer version: up to 0.7.3 Android
+12L and 13 used it; from 0.7.4 they get the overlay made for them.
+
+Android 10 and older, and Android 18 and newer, are **not supported**: the installer warns,
+and on a newer Android it installs the Android 17 files, which may not work. After an
+Android upgrade, flash aa4mg again (see [Updates](#updates)).
 
 If you instead prefer a non-root solution to be built into your own rom, please have a look at [Android Auto as user app with media apps support](https://github.com/sn-00-x/android-auto)
 
@@ -68,6 +95,12 @@ your device may fail to boot due to permission errors!
         - Application Mode => Developer
         - Scroll down => Check `Unknown Sources`
     - Close app
+
+## Testing
+
+This fork has no systematic tests on phones. Support for KernelSU, KernelSU Next, APatch
+and Magisk follows their official documentation. The files for Android 12L, 13, 15 and 17
+(`a12l/`, `a13/`, `a15/`, `a17/`) are new in 0.7.4. Reports of working and non-working combinations are welcome.
 
 ## KernelSU / KernelSU Next
 
@@ -129,8 +162,15 @@ Once the installation is complete:
 - aa4mg: with 0.7.2 or newer installed, the root manager (Magisk, KernelSU, KernelSU Next,
   APatch) shows new versions of this fork by itself and installs them with its update button.
   From older versions, flash the new ZIP from the [Releases](../../releases) by hand once.
-- After an **Android version upgrade** (for example 15 to 16), flash the aa4mg ZIP again:
+- After an **Android version upgrade** (for example 16 to 17), flash the aa4mg ZIP again:
   the installer picks the files for the Android version it runs on (the report warns).
+- The files inside the module (stubs, overlays, permission list) only change when a new
+  Android version or a new Android Auto addon of NikGapps needs it. On the 1st of every month
+  the **Sources check** (GitHub Actions) compares the original module (`master` and PR #47)
+  and the NikGapps Android Auto addons with `.github/sources.txt`: when something is new, or a
+  source cannot be read, the run fails and GitHub sends an e-mail. Nothing is replaced
+  automatically: a new file is reviewed (signature, hash) and shipped in a new version.
+  The GitHub Actions used by the workflows are kept up to date by Dependabot.
 
 ## Uninstall
 
@@ -181,26 +221,40 @@ then you can still access the AA settings this way:
 
 ## Bundled files and where they come from
 
-Every binary file is byte-identical to the original module
+The files in `system/`, `data/` and `a16/` are byte-identical to the original module
 ([sn-00-x/aa4mg](https://github.com/sn-00-x/aa4mg)), checked on 2026-12-16 against its
-`master` branch and its pull request #47. `SHA256SUMS` and `.github/apk-certs.txt` hold
-their hashes and signing certificates, checked by every build.
+`master` branch and its pull request #47. The files in `a12l/`, `a13/`, `a15/` and `a17/`
+come unchanged from the NikGapps Android Auto addons (SourceForge, downloaded 2026-12-17).
+On Android 12L, 13, 15, 16 and 17 the module places in `/product` the same three files as
+the NikGapps addon of that version (stub, overlay, permission list), checked byte by byte
+on 2026-12-17; the Android 16 permission list is the one in `system/product`, identical to
+the NikGapps one. All stubs are signed by Google: the Android 12L one with the older
+Android Auto key, of which the current key is the declared successor (APK key rotation),
+so Android Auto updates still install over it. All overlays are signed by NikGapps.
+`SHA256SUMS` and `.github/apk-certs.txt` hold their hashes and signing certificates,
+checked by every build.
 
 | File | What it is | Origin |
 |---|---|---|
-| `system/product/priv-app/AndroidAutoStubPrebuilt/` | Android Auto stub (Android 11-15) | upstream `master` |
-| `system/product/overlay/AndroidAutoOverlay.apk` | Android Auto overlay (Android 11-15) | upstream `master` |
-| `a16/priv-app/AndroidAutoStubPrebuilt/` | Android Auto stub (Android 16+) | upstream PR #47 (NikGapps-Addon-16-AndroidAuto-20260222) |
-| `a16/overlay/AndroidAutoOverlay.apk` | Android Auto overlay (Android 16+) | upstream PR #47 (NikGapps) |
+| `system/product/priv-app/AndroidAutoStubPrebuilt/` | Android Auto stub (Android 11, 12, 14) | upstream `master` (same file as NikGapps-Addon-14-AndroidAuto-20260204) |
+| `system/product/overlay/AndroidAutoOverlay.apk` | Android Auto overlay (Android 14; needs Android 14) | upstream `master` |
+| `system/product/etc/permissions/` | permission list (Android 11, 12, 14, 16) | upstream PR #47 (same file as NikGapps-Addon-16-AndroidAuto-20260222) |
+| `a12l/` | stub, overlay, permission list (Android 12L) | NikGapps-Addon-12.1-AndroidAuto-20260204 |
+| `a13/` | stub, overlay, permission list (Android 13) | NikGapps-Addon-13-AndroidAuto-20260204 |
+| `a15/` | stub, overlay, permission list (Android 15) | NikGapps-Addon-15-AndroidAuto-20260204 |
+| `a16/` | stub and overlay (Android 16) | upstream PR #47 (NikGapps-Addon-16-AndroidAuto-20260222) |
+| `a17/` | stub, overlay, permission list (Android 17+) | NikGapps-Addon-17-AndroidAuto-20261119 |
 | `system/product/app/Maps/`, `app/GoogleTTS/`, `priv-app/Velvet/` | fake Google Maps, Speech Services and Search stubs | upstream `master` ([SolidHal](https://github.com/SolidHal/android-auto-stub) stubs) |
 | `data/.../com.google.android.projection.gearhead.pb` | Android Auto settings file, copied once into Android Auto's data folder | upstream `master` |
 
 ## Permissions
 
-`system/product/etc/permissions/com.google.android.projection.gearhead.xml` is the
-privileged-permission list that Android requires for a privileged system app; it is the
-file of upstream pull request #47 (NikGapps), used on every Android version. By itself it
-grants nothing:
+`com.google.android.projection.gearhead.xml` is the privileged-permission list that
+Android requires for a privileged system app. On Android 12L, 13, 15 and 17 the installer
+uses the list of the NikGapps addon of that version (in `a12l/`, `a13/`, `a15/`, `a17/`); on
+Android 11, 12, 14 and 16 the one in `system/product/etc/permissions/`, the file of upstream
+pull request #47, identical to the NikGapps Android 16 list (it contains every entry the
+Android 11-15 lists need). By itself a list grants nothing:
 
 - Android gives an updated system app only the privileged permissions that its stub also
   requests: entries the stub does not request have no effect.
@@ -222,7 +276,8 @@ If a binary file is changed on purpose, update `SHA256SUMS` (and `.github/apk-ce
 for a new APK signer), otherwise the integrity check fails.
 
 **New release**: in one commit raise `version` and `versionCode` in `module.prop`, write the
-same values and the new tag in `update.json`, add the version on top of `CHANGELOG`; push,
+same values and the new tag in `update.json`, add the version on top of `CHANGELOG` (and,
+when bundled files were updated, the new values in `.github/sources.txt`); push,
 wait until the build of that push is green (Actions tab), then push the tag (`v` + version).
 The build stops if these do not match. Between the push and the release (a few minutes) the
 manager may already offer the update but cannot download it yet.
@@ -247,7 +302,8 @@ This fork is built on the work of the original project and of the people it cred
 
 **Credited by the original project**
 
-- **Nikhil Menghani** for [NikGapps](https://nikgapps.com/)
+- **Nikhil Menghani** for [NikGapps](https://nikgapps.com/) (this fork also uses its
+  Android Auto addon for Android 17)
 - **[@braga2](https://github.com/braga2)** for his [tutorial on xda](https://forum.xda-developers.com/t/microg-android-auto-fully-working.4319159/page-6)
 - **[@SolidHal](https://github.com/SolidHal)** for the initial [dependency stub APKs](https://github.com/SolidHal/android-auto-stub)
 

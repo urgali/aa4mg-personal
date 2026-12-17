@@ -80,6 +80,17 @@ else
     ui_print "Root: Magisk ${MAGISK_VER:-} (${MAGISK_VER_CODE:-?}), Android API $API"
 fi
 
+# Supported: Android 11 (API 30) to Android 17 (API 37)
+if [ "$API" -lt 30 ] || [ "$API" -gt 37 ]; then
+    ui_print ""
+    ui_print "!!! WARNING: Android API $API is not supported !!!"
+    ui_print "aa4mg supports Android 11 to 17 (API 30 to 37)."
+    if [ "$API" -gt 37 ]; then
+        ui_print "The Android 17 files will be installed: they may not work."
+    fi
+    ui_print ""
+fi
+
 # Initialize installation
 ui_print ""
 ui_print "Installing AA dependency stubs for MicroG"
@@ -156,24 +167,32 @@ fi
 # The module keeps its copy of the file only while the copy is pending
 [ -f "$MODPATH/.pending_gearhead_pb" ] || rm -rf "$MODPATH/data"
 
-# Android 16 and newer (API 36+): use the Android Auto stub and overlay
-# taken from NikGapps-Addon-16-AndroidAuto-20260222.
-# The A16 overlay needs API 36; older Android versions keep the previous files.
-if [ "$API" -ge 36 ] ; then
-    ui_print "Android 16+: using the Android 16 Android Auto stub and overlay"
-    cp -f "$MODPATH/a16/priv-app/AndroidAutoStubPrebuilt/AndroidAutoStubPrebuilt.apk" \
+# Android Auto stub, overlay and permission list: Android 12L, 13, 15, 16
+# and 17 (and newer) use the files of the NikGapps Android Auto addon of
+# that version (folders a12l, a13, a15, a16, a17; see aa4mg_files_dir in
+# common.sh). Android 11, 12 and 14 keep the files in system/product.
+# Each overlay needs its own Android version.
+FILES_DIR=$(aa4mg_files_dir "$API")
+if [ -n "$FILES_DIR" ] ; then
+    ui_print "Android API $API: using the Android Auto files of $FILES_DIR (NikGapps)"
+    cp -f "$MODPATH/$FILES_DIR/priv-app/AndroidAutoStubPrebuilt/AndroidAutoStubPrebuilt.apk" \
         "$MODPATH/system/product/priv-app/AndroidAutoStubPrebuilt/AndroidAutoStubPrebuilt.apk"
-    cp -f "$MODPATH/a16/overlay/AndroidAutoOverlay.apk" \
+    cp -f "$MODPATH/$FILES_DIR/overlay/AndroidAutoOverlay.apk" \
         "$MODPATH/system/product/overlay/AndroidAutoOverlay.apk"
+    # a16 has no list of its own: the one in system/product is the same file
+    if [ -f "$MODPATH/$FILES_DIR/etc/permissions/com.google.android.projection.gearhead.xml" ] ; then
+        cp -f "$MODPATH/$FILES_DIR/etc/permissions/com.google.android.projection.gearhead.xml" \
+            "$MODPATH/system/product/etc/permissions/com.google.android.projection.gearhead.xml"
+    fi
 fi
-rm -rf "$MODPATH/a16"
+rm -rf "$MODPATH/a12l" "$MODPATH/a13" "$MODPATH/a15" "$MODPATH/a16" "$MODPATH/a17"
 # The files above were chosen for this Android version: the report warns
 # when Android is upgraded later
 echo "$API" > "$MODPATH/.install_api"
 
-# At this point, the module is ready for A13
-# We need to make some changes for A11 and A12
-if [ "$API" -lt 33 ] ; then
+# At this point, the module is ready for /product (Android 12L and newer,
+# as NikGapps does); Android 11 and 12 get the files in /system
+if [ "$(aa4mg_partition "$API")" = /system ] ; then
     mv "$MODPATH"/system/product/* "$MODPATH/system/"
     rm -rf "$MODPATH/system/product"
 fi

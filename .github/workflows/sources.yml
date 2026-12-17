@@ -1,0 +1,38 @@
+name: Sources check
+
+# On the 1st of every month (only from the default branch; GitHub pauses scheduled
+# runs after 60 days without commits) and on demand: compares the sources of the
+# bundled files with .github/sources.txt (see .github/scripts/check-sources.sh).
+# The run fails, and GitHub e-mails the repository owner, when something changed
+# or a source could not be read; the table is in the run summary.
+# Nothing is downloaded or replaced automatically.
+on:
+  schedule:
+    - cron: '41 6 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare sources with .github/sources.txt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          sh .github/scripts/check-sources.sh
+          rc=$?
+          cat sources-report.md >> "$GITHUB_STEP_SUMMARY"
+          case "$rc" in
+            0) echo "Nothing new." ;;
+            2) echo "::error::Sources changed: review them, update the module files if needed, then update .github/sources.txt" ;;
+            *) echo "::error::A source could not be read: check by hand" ;;
+          esac
+          exit "$rc"

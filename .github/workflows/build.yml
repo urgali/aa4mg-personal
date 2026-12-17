@@ -1,7 +1,7 @@
 name: Build module ZIP
 
 # Builds the flashable ZIP at every push (any branch) and pull request.
-# Pushing a tag like v0.7.3 also publishes it as a GitHub release.
+# Pushing a tag like v0.7.4 also publishes it as a GitHub release.
 on:
   push:
     branches: ['**']
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       name: ${{ steps.zip.outputs.name }}
     steps:
@@ -36,7 +36,7 @@ jobs:
         run: |
           command -v shellcheck >/dev/null || { sudo apt-get update && sudo apt-get install -y shellcheck; }
           shellcheck --version
-          files="customize.sh common.sh service.sh action.sh .github/scripts/test-copy.sh .github/scripts/check-version.sh"
+          files="customize.sh common.sh service.sh action.sh .github/scripts/test-copy.sh .github/scripts/check-version.sh .github/scripts/check-sources.sh"
           # Errors stop the build; warnings are listed without stopping it
           shellcheck -s sh -S error $files
           shellcheck -s sh -S warning $files || echo "::warning::ShellCheck warnings above (not blocking)"
@@ -72,7 +72,7 @@ jobs:
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
     steps:

@@ -36,6 +36,24 @@ has_metamodule() {
         [ ! -e /data/adb/metamodule/remove ]
 }
 
+# Folder with the NikGapps Android Auto files (stub, overlay, permission
+# list) for an Android API level; nothing = the files in system/product
+# (Android 11, 12 and 14). Used by the installer and by the report.
+aa4mg_files_dir() {
+    if [ "$1" -ge 37 ]; then echo a17
+    elif [ "$1" -eq 36 ]; then echo a16
+    elif [ "$1" -eq 35 ]; then echo a15
+    elif [ "$1" -eq 33 ]; then echo a13
+    elif [ "$1" -eq 32 ]; then echo a12l
+    fi
+}
+
+# Partition of the module files: /product from Android 12L (API 32), as
+# NikGapps does; /system on Android 11 and 12
+aa4mg_partition() {
+    if [ "$1" -ge 32 ]; then echo /product; else echo /system; fi
+}
+
 # Root solutions that need a metamodule to mount module files:
 # KernelSU 3.x / KernelSU Next 3.x, APatch 11219 and newer
 needs_metamodule() {
@@ -150,7 +168,7 @@ aa4mg_check() {
     # Android version the module was installed on (files are chosen for it)
     IAPI=$(cat "$MODDIR/.install_api" 2>/dev/null)
     [ -n "$IAPI" ] || IAPI=$API
-    if [ "$IAPI" -ge 33 ]; then PART=/product; else PART=/system; fi
+    PART=$(aa4mg_partition "$IAPI")
     STUB="$PART/priv-app/AndroidAutoStubPrebuilt/AndroidAutoStubPrebuilt.apk"
     PERM="$PART/etc/permissions/com.google.android.projection.gearhead.xml"
 
@@ -172,7 +190,8 @@ Root: Magisk"
     WARN=""
 
     # 0. Android upgraded after the install: the files were chosen for the old version
-    if { [ "$IAPI" -lt 36 ] && [ "$API" -ge 36 ]; } || { [ "$IAPI" -lt 33 ] && [ "$API" -ge 33 ]; }; then
+    if [ "$(aa4mg_files_dir "$IAPI")" != "$(aa4mg_files_dir "$API")" ] || \
+        [ "$(aa4mg_partition "$IAPI")" != "$(aa4mg_partition "$API")" ]; then
         R="$R
 [!!] Android was upgraded after aa4mg was installed (API $IAPI -> $API):
      flash the aa4mg ZIP again"

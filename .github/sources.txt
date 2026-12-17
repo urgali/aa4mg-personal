@@ -1,0 +1,14 @@
+# Sources of the bundled files, as last reviewed (read by .github/scripts/check-sources.sh).
+# When the monthly check reports a change: review it, update the bundled files if
+# needed, then update the line here in the same commit.
+#
+# key                        value
+upstream-master              7f1fabc43d77da25d91ade2fe439894dcec069e5
+upstream-pr47                32640f692231f6d7222ea7539948d98f1c2f5b40
+nikgapps-latest-android      17
+nikgapps-android-auto-12.1   20260204
+nikgapps-android-auto-13     20260204
+nikgapps-android-auto-14     20260204
+nikgapps-android-auto-15     20260204
+nikgapps-android-auto-16     20260222
+nikgapps-android-auto-17     20261119
